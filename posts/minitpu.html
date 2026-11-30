@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniTPU | Rohan Kalluraya</title>
+  <meta name="description" content="MiniTPU: a TPU-inspired accelerator stack built from my own RTL, targeting GPT-2 serving on an FPGA.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="../experience.html">Experience</a></li>
+          <li><a href="../projects.html">Projects</a></li>
+          <li><a href="../off-the-clock.html">Off the Clock</a></li>
+          <li><a href="../resume.html">Resume</a></li>
+          <li><a href="../contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="post">
+      <a class="back" href="../projects.html">&larr; All projects</a>
+      <p class="kicker">ML hardware · RTL · FPGA</p>
+      <h1>MiniTPU: serving GPT-2 on hardware I wrote</h1>
+      <p class="dek">An end-to-end, TPU-inspired accelerator stack. The RTL, the bitstream, and the compute kernels are all mine, and it runs GPT-2 on an FPGA.</p>
+      <div class="byline">
+        <span><b>When</b> Sep &ndash; Dec 2026</span>
+        <span><b>Course</b> ECE 4950, AI Hardware</span>
+        <span><b>Stack</b> SystemVerilog, Verilator, Vivado, FPGA</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>16&times;4</b><span>vector lanes &times; sublanes</span></div>
+        <div class="stat"><b>32</b><span>vector registers</span></div>
+        <div class="stat"><b>4</b><span>VMEM banks, software-managed</span></div>
+        <div class="stat"><b>BF16</b><span>weights streamed per token</span></div>
+      </div>
+
+      <div class="tldr"><p><b>TL;DR:</b> I built a TPU-inspired accelerator from my own RTL, generated an FPGA bitstream from it, and wrote custom compute kernels that serve GPT-2 decode end to end. The core is an instruction-programmable, pipelined, multi-issue machine with a vector unit, a cross-lane unit, a special function unit, and a matrix multiply unit, fed by a 4-bank VMEM and a DMA engine that streams BF16 weights from DRAM.</p></div>
+
+      <h2>The architecture</h2>
+      <figure class="diagram">
+        <img src="../images/diagrams/minitpu-arch.png" alt="MiniTPU architecture: the host loads instruction memory; a fetch and multi-issue stage dispatches instruction bundles to a vector unit with 16 lanes by 4 sublanes and 32 vector registers, a matrix multiply unit, a cross-lane unit, and a special function unit. All units read and write a 4-bank software-managed VMEM, which a DMA engine fills from DRAM holding BF16 GPT-2 weights." loading="lazy">
+        <figcaption>MiniTPU's datapath: four execution units sharing a banked VMEM, with DMA bringing in weights from DRAM.</figcaption>
+      </figure>
+
+      <h3>Execution units</h3>
+      <table>
+        <thead><tr><th>Unit</th><th>What it does in GPT-2</th></tr></thead>
+        <tbody>
+          <tr><td><b>Matrix multiply unit</b></td><td>The big GEMMs: QKV projections, attention output, and the MLP layers.</td></tr>
+          <tr><td><b>Vector unit</b> (16 lanes &times; 4 sublanes, 32 VREGs)</td><td>Elementwise work like residual adds, scaling, and bias.</td></tr>
+          <tr><td><b>Cross-lane unit</b></td><td>Reductions across lanes, which softmax and layer norm both need (max, sum, mean).</td></tr>
+          <tr><td><b>Special function unit</b></td><td>Nonlinear functions that are expensive to build from multiplies and adds.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Instruction-programmable and multi-issue</h3>
+      <p>MiniTPU isn't a fixed-function pipeline. It runs programs. The core is pipelined and multi-issue, meaning one <strong>instruction bundle</strong> can keep several units busy in the same cycle. There's no hardware scheduler deciding what runs when, so the kernels do that themselves. I scheduled bundles by hand with <strong>explicit NOPs</strong> where a result isn't ready yet and <strong>sync barriers</strong> where one unit has to wait for another. That keeps the hardware simple and puts the cleverness in the kernels, the same tradeoff real TPUs make.</p>
+
+      <h2>Feeding the beast: VMEM and DMA</h2>
+      <h3>Bank conflicts</h3>
+      <p>VMEM is <strong>software-managed</strong>: there's no cache, and the kernel decides exactly what lives where. It's split into <strong>4 banks</strong> so several units can access it in the same cycle, but only if they hit different banks. Two accesses to the same bank in one cycle cause a conflict, and one of them stalls. I chose data layouts and access strides so that the accesses that happen together land in different banks.</p>
+      <h3>Overlapping DMA with compute</h3>
+      <p>GPT-2's weights don't fit on chip, so decoding each token means <strong>streaming BF16 weights from DRAM</strong> through the accelerator. If compute waited for each load to finish, the units would sit idle most of the time. Instead the DMA engine <strong>prefetches</strong> the next block of weights into VMEM while the current block is being computed on, which hides most of the memory latency behind useful work.</p>
+
+      <h2>From RTL to tokens</h2>
+      <ol>
+        <li><strong>RTL in SystemVerilog</strong>, simulated and tested with <strong>Verilator</strong>.</li>
+        <li><strong>Synthesis and bitstream</strong> with <strong>Vivado</strong>, targeting the FPGA.</li>
+        <li><strong>Custom compute kernels</strong> written for MiniTPU's instruction set.</li>
+        <li><strong>GPT-2 decode</strong> served end to end on the board, one token at a time.</li>
+      </ol>
+      <p>The interesting part was that every layer of the stack was mine. If a token comes out wrong, the bug could be in the RTL, the schedule, the data layout, or the kernel, and I have to find which.</p>
+
+      <div class="next-post">
+        <a href="near-memory-accelerator.html">&larr; Near-memory accelerator</a>
+        <a href="lpu-simulator.html">Next: LPU performance simulator &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+</body>
+</html>

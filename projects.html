@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projects | Rohan Kalluraya</title>
+  <meta name="description" content="Project write-ups by Rohan Kalluraya: RAG pipeline optimization, LLM training on Perlmutter, CUDA GEMM kernels, and accelerator hardware.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="experience.html">Experience</a></li>
+          <li><a href="projects.html">Projects</a></li>
+          <li><a href="off-the-clock.html">Off the Clock</a></li>
+          <li><a href="resume.html">Resume</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <h1>Projects</h1>
+      <p class="lead">Every project here has a write-up with diagrams that covers what I built, how I measured it, and what I found. Click any card to read it.</p>
+    </section>
+
+    <section>
+      <p class="kicker">AI systems &amp; performance</p>
+      <div class="grid-2">
+        <a class="card feature" href="posts/rag-pipeline.html">
+          <p class="when">Aug 2026 &ndash; Dec 2026</p>
+          <h3>Making a RAG pipeline 8&times; faster on Arm servers</h3>
+          <div class="tags"><span class="tag">perf</span><span class="tag">NUMA</span><span class="tag">FAISS</span><span class="tag">INT8</span><span class="tag">Arm Neoverse</span></div>
+          <p>I traced a four-microservice RAG pipeline (Qwen3-0.6B) on dual-socket Ampere Altra servers and found out where the time was really going, from the memory channels up to idle threads spinning.</p>
+          <p class="metric">8&times; throughput · 87% lower p50 latency · no measurable quality loss</p>
+          <span class="more">Read the write-up &rarr;</span>
+        </a>
+        <a class="card" href="posts/llm-training-perlmutter.html">
+          <p class="when">Aug 2026 &ndash; Dec 2026</p>
+          <h3>Scaling LLM training on Perlmutter</h3>
+          <div class="tags"><span class="tag">PyTorch</span><span class="tag">NCCL</span><span class="tag">Slurm</span><span class="tag">FSDP</span></div>
+          <p>I trained a 7B-parameter LLM on 32 A100 GPUs across 8 nodes and compared DDP, FSDP, tensor, and pipeline parallelism on step time and MFU.</p>
+          <span class="more">Read the write-up &rarr;</span>
+        </a>
+        <a class="card" href="posts/cuda-gemm.html">
+          <p class="when">Aug 2025 &ndash; Dec 2025</p>
+          <h3>CUDA &amp; Tensor Core GEMM</h3>
+          <div class="tags"><span class="tag">CUDA</span><span class="tag">WMMA</span><span class="tag">ROCm/HIP</span></div>
+          <p>I wrote matrix multiply kernels in four stages, from a naive kernel to shared-memory tiling to FP16 Tensor Cores, then ported them to AMD GPUs.</p>
+          <span class="more">Read the write-up &rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <section>
+      <p class="kicker">Hardware &amp; architecture</p>
+      <div class="grid-2">
+        <a class="card" href="posts/near-memory-accelerator.html">
+          <p class="when">Jan 2025 &ndash; Aug 2025 · Research</p>
+          <h3>Near-memory accelerator for RAG</h3>
+          <div class="tags"><span class="tag">Verilog</span><span class="tag">NoC</span><span class="tag">LPDDR5X</span></div>
+          <p>I designed a 64-engine accelerator that streams embeddings straight from DRAM at 136 GB/s, with FP16 MAC arrays and Top-K units in each engine.</p>
+          <span class="more">Read the write-up &rarr;</span>
+        </a>
+        <a class="card" href="posts/minitpu.html">
+          <p class="when">Sep 2026 &ndash; Dec 2026 · ECE 4950</p>
+          <h3>MiniTPU: GPT-2 on my own accelerator</h3>
+          <div class="tags"><span class="tag">SystemVerilog</span><span class="tag">Verilator</span><span class="tag">Vivado</span><span class="tag">FPGA</span></div>
+          <p>A TPU-inspired, multi-issue accelerator with vector, cross-lane, special-function, and matrix units, serving GPT-2 decode on an FPGA from my own RTL.</p>
+          <span class="more">Read the write-up &rarr;</span>
+        </a>
+        <a class="card" href="posts/lpu-simulator.html">
+          <p class="when">Aug 2026 &ndash; May 2027 · M.Eng project</p>
+          <h3>LPU-inspired dataflow simulator</h3>
+          <div class="tags"><span class="tag">Python</span><span class="tag">Performance modeling</span></div>
+          <p>A cycle-level simulator of a Groq LPU-style chip, calibrated on ResNet, extended with DRAM to test how memory affects static scheduling.</p>
+          <p class="status">In progress</p>
+          <span class="more">Read the write-up &rarr;</span>
+        </a>
+        <a class="card" href="experience.html#c2s2">
+          <p class="when">Sep 2025 &ndash; Present · C2S2</p>
+          <h3>SoC verification testbenches</h3>
+          <div class="tags"><span class="tag">SystemVerilog</span><span class="tag">UVM</span><span class="tag">Cocotb</span></div>
+          <p>Tape-in testbenches and coverage classes for a student SoC with a RISC-V core, SRAM, and a systolic array, fabricated at TSMC.</p>
+          <span class="more">See the chip &rarr;</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>

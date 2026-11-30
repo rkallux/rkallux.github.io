@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LPU Performance Simulator | Rohan Kalluraya</title>
+  <meta name="description" content="An M.Eng project: a performance simulator inspired by Groq's LPU, extended with a DRAM tier.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="../experience.html">Experience</a></li>
+          <li><a href="../projects.html">Projects</a></li>
+          <li><a href="../off-the-clock.html">Off the Clock</a></li>
+          <li><a href="../resume.html">Resume</a></li>
+          <li><a href="../contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="post">
+      <a class="back" href="../projects.html">&larr; All projects</a>
+      <span class="wip">In progress</span>
+      <p class="kicker">Computer architecture · Performance modeling</p>
+      <h1>An LPU-inspired dataflow simulator, with DRAM</h1>
+      <p class="dek">For my M.Eng project, two teammates and I are building a cycle-level simulator of a Groq LPU-style chip, then asking what happens when you add DRAM to an architecture designed to avoid it.</p>
+      <div class="byline">
+        <span><b>When</b> Aug 2026 &ndash; May 2027</span>
+        <span><b>Type</b> M.Eng project, team of 3</span>
+        <span><b>Stack</b> Python, performance modeling</span>
+      </div>
+
+      <h2>What makes the LPU different</h2>
+      <p>Groq's LPU (Language Processing Unit) takes an unusual approach to inference. Instead of caches and off-chip DRAM, it keeps model data in large amounts of <strong>on-chip SRAM</strong>, and a compiler schedules every operation and data movement <em>ahead of time</em>. Execution is <strong>deterministic</strong>: there are no cache misses or arbitration, so the compiler knows exactly which cycle each instruction will run in.</p>
+      <p>The tradeoff is capacity. SRAM is fast but small, so big models have to be spread across many chips.</p>
+
+      <h2>The simulator</h2>
+      <figure class="diagram">
+        <img src="../images/diagrams/lpu-sim.png" alt="Simulator flow: a workload such as ResNet is compiled into a static schedule, which drives a cycle-level simulator modeling the instruction control unit, the switch execution module, functional units, and on-chip SRAM, extended with a DRAM tier. The simulator outputs throughput, latency, and utilization." loading="lazy">
+        <figcaption>How the simulator is put together. The orange DRAM tier is our extension to the SRAM-only design.</figcaption>
+      </figure>
+      <p>We're building a <strong>cycle-level</strong> performance simulator, which means it models what every unit is doing on every cycle instead of estimating with averages. Two pieces matter most:</p>
+      <ul>
+        <li><strong>Instruction control (ICU).</strong> Issues the compiler's pre-scheduled instructions to each functional unit at exactly the right cycle.</li>
+        <li><strong>Switch execution (SXM).</strong> Moves and reshapes data between functional units, the part of a dataflow chip that makes the "flow" happen.</li>
+      </ul>
+      <p>Together these let us simulate <strong>deterministic, compiler-scheduled dataflow</strong> across the chip's functional units.</p>
+
+      <h3>Calibration</h3>
+      <p>A simulator is only useful if its numbers can be trusted. We're calibrating it against <strong>ResNet and other ML inference workloads</strong>, so that its baseline behavior matches what the real architecture is known to do before we change anything.</p>
+
+      <h2>The question: what does DRAM do to a static schedule?</h2>
+      <p>Once the SRAM-only model is calibrated, we <strong>extend it with off-chip DRAM</strong>. DRAM adds capacity, but it also adds latency and bandwidth limits, and on a normal chip it adds variability. That's a direct challenge to an architecture built on knowing every cycle in advance. We want to measure:</p>
+      <ul>
+        <li>How much DRAM latency a compile-time schedule can hide.</li>
+        <li>How DRAM bandwidth limits inference throughput.</li>
+        <li>When putting weights in DRAM beats spreading the model across more chips.</li>
+      </ul>
+
+      <p class="note">This project runs through May 2027. I'll add results and plots as they come in.</p>
+
+      <div class="next-post">
+        <a href="minitpu.html">&larr; MiniTPU</a>
+        <a href="../projects.html">All projects &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+</body>
+</html>

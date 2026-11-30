@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Making a RAG Pipeline 8x Faster | Rohan Kalluraya</title>
+  <meta name="description" content="How I traced and optimized a four-microservice RAG pipeline on dual-socket Ampere Altra servers: 8x throughput, 87% lower p50 latency.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="../experience.html">Experience</a></li>
+          <li><a href="../projects.html">Projects</a></li>
+          <li><a href="../off-the-clock.html">Off the Clock</a></li>
+          <li><a href="../resume.html">Resume</a></li>
+          <li><a href="../contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="post">
+      <a class="back" href="../projects.html">&larr; All projects</a>
+      <p class="kicker">AI systems · Performance engineering</p>
+      <h1>Making a RAG pipeline 8&times; faster on Arm servers</h1>
+      <p class="dek">I optimized a retrieval-augmented generation pipeline from the memory channels up. Most of the speedup came from finding where time was being wasted, not from making the math faster.</p>
+      <div class="byline">
+        <span><b>When</b> Aug &ndash; Dec 2026</span>
+        <span><b>Hardware</b> Dual-socket Ampere Altra (Arm Neoverse)</span>
+        <span><b>Tools</b> perf, numactl, FAISS, Arm PMU counters</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>8&times;</b><span>throughput</span></div>
+        <div class="stat"><b>&minus;87%</b><span>p50 latency</span></div>
+        <div class="stat"><b>5.6&times;</b><span>remote vs. local memory latency</span></div>
+        <div class="stat"><b>99%</b><span>of the DRAM roof (INT8 decode)</span></div>
+      </div>
+
+      <div class="tldr"><p><b>TL;DR:</b> I added per-request tracing across a four-microservice RAG pipeline running Qwen3-0.6B, characterized the server's memory system, and used perf top-down analysis to find the real bottlenecks. INT8 quantization, inference replicas, chunked retrieval, and HNSW search together raised throughput 8&times; and cut median latency 87% with no measurable quality loss.</p></div>
+
+      <h2>The setup</h2>
+      <p>A RAG pipeline answers a question in two parts. First it <em>retrieves</em> relevant passages by searching a vector index, then it <em>generates</em> an answer with an LLM that reads those passages. Ours was split into four microservices, with FAISS doing the vector search and Qwen3-0.6B, a small 0.6-billion-parameter model, doing the generation. Everything ran on CPUs: dual-socket Ampere Altra servers built on Arm Neoverse cores.</p>
+      <p>Before changing anything, I added <strong>per-request tracing across all four services</strong>. Every request carries an ID, and each service records when it starts and finishes its part. That lets me break the end-to-end latency into pieces and see which service, and which stage inside it, is responsible. Without it, "the pipeline is slow" is the only thing you can say.</p>
+
+      <h2>Step 1: Know the machine</h2>
+      <p>CPU inference is usually limited by memory, so I characterized the memory system before tuning any code: cache latency, DRAM latency, latency under load, and bandwidth. Two findings shaped everything after that.</p>
+
+      <figure class="diagram">
+        <img src="../images/diagrams/rag-numa.png" alt="Two CPU sockets, each with eight DDR4 channel slots and only one populated. Local memory access takes 130 ns; remote access to the other socket's memory takes 727 ns." loading="lazy">
+        <figcaption>Each socket had only one of its eight DDR4 channels populated (orange). Crossing to the other socket's memory was 5.6&times; slower.</figcaption>
+      </figure>
+
+      <h3>Finding 1: The memory channels were mostly empty</h3>
+      <p>Each socket supports 8 DDR4 channels, but only <strong>1 of 8 was populated</strong>. Bandwidth scales with the number of populated channels, so the server was capped at about <strong>11% of its spec bandwidth</strong>. For a workload like LLM decode that streams the model's weights from memory for every token, this is the ceiling that matters most, and no amount of code tuning can raise it. Knowing it early also told me what "good" would look like: the goal was to get close to <em>this</em> machine's real limit, not the datasheet number.</p>
+
+      <h3>Finding 2: NUMA distance is enormous</h3>
+      <p>A core reading memory attached to its own socket saw about <strong>130 ns</strong>. Reading memory attached to the other socket took about <strong>727 ns</strong>, 5.6&times; slower. That makes placement a first-order problem. A service whose threads run on socket 0 while its memory sits on socket 1 pays the remote penalty on every cache miss. Tools like <code>numactl</code> let you keep a service's threads and its memory on the same socket.</p>
+
+      <h2>Step 2: Find the real bottleneck with rooflines</h2>
+      <p>A roofline plot puts a kernel on two axes. The x-axis is arithmetic intensity, meaning how many operations it does per byte it moves. The y-axis is achieved performance. Two "roofs" bound what's possible: a sloped one set by memory bandwidth and a flat one set by peak compute. Where a kernel sits tells you which resource limits it and how much headroom is left.</p>
+
+      <figure class="diagram">
+        <svg class="dg" viewBox="0 0 700 360" role="img" aria-labelledby="rf-t rf-d">
+          <title id="rf-t">Roofline model, illustrative</title>
+          <desc id="rf-d">A sloped DRAM bandwidth roof meets two flat compute roofs, FP32 lower and INT8 higher. Quantized decode sits right on the bandwidth roof at 99 percent. The baseline sat far below the roof because threads were spin-waiting.</desc>
+          <line class="ax" x1="70" y1="30" x2="70" y2="300"/>
+          <line class="ax" x1="70" y1="300" x2="670" y2="300"/>
+          <text x="370" y="335" class="t-sm" text-anchor="middle">Arithmetic intensity (ops / byte) &rarr;  log scale</text>
+          <text x="30" y="170" class="t-sm" text-anchor="middle" transform="rotate(-90 30 170)">Performance (ops / s) &rarr;</text>
+
+          <!-- Roofs -->
+          <line class="wire-acc" x1="70" y1="290" x2="330" y2="80"/>
+          <line class="wire" x1="243" y1="150" x2="660" y2="150" style="stroke:#111"/>
+          <line class="wire" x1="330" y1="80" x2="660" y2="80" style="stroke:#111;stroke-dasharray:6 4"/>
+          <text x="660" y="143" class="t-sm" text-anchor="end">FP32 compute roof</text>
+          <text x="660" y="73" class="t-sm" text-anchor="end">INT8 compute roof</text>
+          <text x="128" y="190" class="t-acc" style="font-size:13px" transform="rotate(-39 128 190)">measured DRAM bandwidth roof</text>
+
+          <!-- Points -->
+          <circle cx="150" cy="229" r="7" fill="#d87f22"/>
+          <text x="166" y="250" class="t-md t-b">INT8 decode: 99% of roof</text>
+          <circle cx="118" cy="286" r="7" fill="#111"/>
+          <text x="134" y="291" class="t-md">baseline: far below, threads spin-waiting</text>
+          <line class="wire-dash" x1="118" y1="279" x2="118" y2="256"/>
+        </svg>
+        <figcaption>Illustrative roofline, not to scale. The positions match what I measured: the baseline had lots of headroom it wasn't using, and quantized decode ended up pinned to the bandwidth roof.</figcaption>
+      </figure>
+
+      <p>I built both FP32 and INT8 rooflines for the machine and placed the pipeline's kernels on them. Then I ran <strong>perf top-down analysis</strong> using the Arm PMU (performance monitoring unit) counters. Top-down analysis sorts every cycle into buckets: did the core retire useful work, stall waiting on memory, stall on the front end, or waste work on bad speculation?</p>
+      <p>For the baseline, the answer was surprising. The bottleneck wasn't the model math or memory bandwidth. It was <strong>OpenMP threads spin-waiting</strong>. Spinning threads look busy because they burn CPU cycles, but they're just polling for work, and they take cores away from threads that have something to do.</p>
+      <p>After the fixes, <strong>quantized decode ran at 99% of the DRAM bandwidth roof</strong>. That's as fast as this hardware can stream weights, so further speedup on decode would need a smaller model, fewer bytes per weight, or more populated memory channels.</p>
+
+      <h2>Step 3: The optimizations</h2>
+      <table>
+        <thead><tr><th>Change</th><th>Where</th><th>Why it helps</th></tr></thead>
+        <tbody>
+          <tr><td><b>INT8 quantization</b></td><td>Generation</td><td>Decode is memory-bound, so halving or quartering the bytes per weight raises tokens per second almost directly.</td></tr>
+          <tr><td><b>Inference replicas</b></td><td>Generation</td><td>Running several copies of the model lets requests be served in parallel instead of queuing behind one instance, and each copy can stay on one socket's cores and memory.</td></tr>
+          <tr><td><b>Chunked retrieval</b></td><td>Retrieval</td><td>Indexing documents as smaller passages returns tighter context, so the LLM has fewer prompt tokens to read before it starts answering.</td></tr>
+          <tr><td><b>HNSW search</b></td><td>Retrieval</td><td>A graph-based approximate nearest-neighbor index visits a small part of the corpus instead of scanning all of it.</td></tr>
+        </tbody>
+      </table>
+      <p>Quantization and approximate search both trade some precision for speed, so quality had to be checked as well. The final configuration showed <strong>no measurable quality loss</strong>.</p>
+
+      <figure class="diagram">
+        <svg class="dg" viewBox="0 0 700 200" role="img" aria-labelledby="ba-t ba-d">
+          <title id="ba-t">Before and after</title>
+          <desc id="ba-d">Throughput went from 1x to 8x. Median latency went from 100 percent of baseline to 13 percent.</desc>
+          <text x="20" y="30" class="t-md t-b">Throughput</text>
+          <rect class="box-soft" x="140" y="16" width="60" height="22" rx="4"/><text x="210" y="32" class="t-sm">1&times; baseline</text>
+          <rect class="box-acc" x="140" y="46" width="480" height="22" rx="4"/><text x="630" y="62" class="t-md t-b">8&times;</text>
+          <line class="grid-line" x1="20" y1="96" x2="680" y2="96"/>
+          <text x="20" y="130" class="t-md t-b">p50 latency</text>
+          <rect class="box-soft" x="140" y="116" width="480" height="22" rx="4"/><text x="630" y="132" class="t-sm">100%</text>
+          <rect class="box-acc" x="140" y="146" width="62" height="22" rx="4"/><text x="212" y="162" class="t-md t-b">13% (&minus;87%)</text>
+        </svg>
+        <figcaption>End-to-end results, relative to the baseline pipeline.</figcaption>
+      </figure>
+
+      <h2>Step 4: Two bugs worth telling</h2>
+      <h3>The threads that weren't doing anything</h3>
+      <p>After the main optimizations, one configuration was still about <strong>7% slower</strong> than it should have been. I traced it to <strong>idle FAISS threads spinning on 18 cores</strong>. The retrieval service had finished its work, but its thread pool kept polling and took cores away from the LLM next to it. That's cross-service interference: each service looks fine alone, and the problem only appears when they share a machine.</p>
+      <h3>The 10 GiB that nobody asked for</h3>
+      <p>Memory use kept growing, by about <strong>10 GiB</strong>. I tracked it down to a <strong>server-side prompt cache, sized at 8 GiB, that the pipeline never used</strong>. It was holding memory on a machine where memory capacity and bandwidth were already the scarcest resources.</p>
+
+      <h2>What I took away</h2>
+      <ul>
+        <li><strong>Measure the machine before the code.</strong> The 1-of-8 channel finding set the ceiling for every later decision.</li>
+        <li><strong>Busy isn't the same as useful.</strong> Spinning threads showed up twice, once as the baseline bottleneck and once as interference.</li>
+        <li><strong>Trace across service boundaries.</strong> Both bugs were invisible from inside any single service.</li>
+        <li><strong>Know when you're done.</strong> At 99% of the roof, the remaining gains are in hardware or model choices, not tuning.</li>
+      </ul>
+
+      <div class="next-post">
+        <a href="../projects.html">&larr; All projects</a>
+        <a href="llm-training-perlmutter.html">Next: Scaling LLM training on Perlmutter &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+</body>
+</html>

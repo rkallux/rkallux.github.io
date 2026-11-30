@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Near-Memory Accelerator for RAG | Rohan Kalluraya</title>
+  <meta name="description" content="Architecting a 64-engine near-memory accelerator for retrieval-augmented generation, fed by a broadcast NoC from LPDDR5X at 136 GB/s.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="../experience.html">Experience</a></li>
+          <li><a href="../projects.html">Projects</a></li>
+          <li><a href="../off-the-clock.html">Off the Clock</a></li>
+          <li><a href="../resume.html">Resume</a></li>
+          <li><a href="../contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="post">
+      <a class="back" href="../projects.html">&larr; All projects</a>
+      <p class="kicker">Research · Hardware architecture</p>
+      <h1>A near-memory accelerator for RAG</h1>
+      <p class="dek">Retrieval is a memory problem dressed up as a math problem. I designed hardware that puts the math right next to the memory and makes every byte count.</p>
+      <div class="byline">
+        <span><b>When</b> Jan &ndash; Aug 2025</span>
+        <span><b>Where</b> Zhiru Zhang Research Group, Cornell</span>
+        <span><b>Role</b> ASIC Research Intern</span>
+        <span><b>Stack</b> Verilog, Python</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>64</b><span>processing engines</span></div>
+        <div class="stat"><b>68</b><span>FP16 MAC lanes per engine @ 1 GHz</span></div>
+        <div class="stat"><b>136 GB/s</b><span>LPDDR5X, fully saturated</span></div>
+        <div class="stat"><b>2 KB</b><span>scratchpad per engine</span></div>
+      </div>
+
+      <div class="tldr"><p><b>TL;DR:</b> I architected a 64-engine Near Memory Accelerator (NMA) for the retrieval step of RAG. Each engine has a 2 KB scratchpad, a 68-lane FP16 multiply-accumulate unit at 1 GHz (68 GFLOPS), and a Top-K unit. A fixed broadcast network-on-chip streams 136 bytes per cycle from LPDDR5X, which saturates its 136 GB/s. I also built a parameterized Verilog testbench for the MAC array, driven by a Python FP16 vector generator.</p></div>
+
+      <h2>The problem: retrieval is memory-bound</h2>
+      <p>In retrieval-augmented generation (RAG), before an LLM answers a question, the system searches a large database of <em>embeddings</em> (vectors that represent passages of text) for the ones most similar to the question. At its core, that search is:</p>
+      <ol>
+        <li>Take the dot product of the query vector with each stored vector.</li>
+        <li>Keep the <strong>top K</strong> highest scores.</li>
+      </ol>
+      <p>Each stored vector gets read, used for one dot product, and thrown away. That's very little math per byte, so on a CPU or GPU the search spends most of its time waiting on memory. The arithmetic units sit idle. Adding more compute doesn't help. What helps is <strong>more useful work per byte moved</strong>, and moving those bytes a shorter distance.</p>
+
+      <h2>The architecture</h2>
+      <figure class="diagram">
+        <img src="../images/diagrams/nma-arch.png" alt="LPDDR5X DRAM streams 136 bytes per cycle into a broadcast NoC feeding 64 processing engines; each engine has a 2 KB query scratchpad, a 68-lane FP16 MAC dot-product unit, and a Top-K unit." loading="lazy">
+        <figcaption>DRAM streams into a broadcast network that reaches all 64 engines. Each engine scores data with its MAC array and keeps its best results in a Top-K unit.</figcaption>
+      </figure>
+
+      <h3>Why a broadcast network</h3>
+      <p>The NoC is <strong>fixed and broadcast</strong>: every cycle, the same 136 bytes reach all 64 engines. That's simpler than a general-purpose network because there's no routing, no arbitration, and no address decoding per engine. It also gives the design its most important property. <strong>Every byte read from DRAM is used by 64 engines, not one.</strong> A single pass over the database can serve 64 different scoring jobs at once, such as 64 different queries, which raises useful work per byte by a factor of 64.</p>
+
+      <h3>Why the numbers line up</h3>
+      <p>The sizes were chosen so that no part of the pipeline waits on another:</p>
+      <table>
+        <thead><tr><th>Quantity</th><th>Value</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>LPDDR5X bandwidth</td><td>136 GB/s</td><td>The memory system's limit</td></tr>
+          <tr><td>NoC width at 1 GHz</td><td>136 B / cycle</td><td>Matches DRAM exactly, so memory stays saturated</td></tr>
+          <tr><td>FP16 values per cycle</td><td>136 B &divide; 2 B = 68</td><td>&hellip;which is why each engine has 68 MAC lanes</td></tr>
+          <tr><td>Per-engine compute</td><td>68 &times; 1 GHz = 68 GFLOPS</td><td>Consumes one broadcast beat per cycle</td></tr>
+          <tr><td>Whole array</td><td>64 &times; 68 = 4,352 MACs / cycle</td><td>Every DRAM byte reused 64&times;</td></tr>
+        </tbody>
+      </table>
+      <p>So each MAC lane gets exactly one new FP16 value per cycle, DRAM runs at full bandwidth, and nothing waits. That balance is the whole design. A wider MAC array would starve, and a narrower one would leave bandwidth unused.</p>
+
+      <h3>The scratchpad and Top-K unit</h3>
+      <p>Each engine's <strong>2 KB scratchpad</strong> holds 1,024 FP16 values, enough to keep its own working data local while the streamed data flows past. The <strong>Top-K unit</strong> means each engine sends back only its K best candidates instead of every score. That cuts the output traffic to almost nothing, and the final merge of 64 short lists is cheap.</p>
+
+      <h2>Verifying the MAC array</h2>
+      <p>A 68-lane FP16 datapath has a lot of room for subtle bugs: rounding, subnormals, signed zeros, infinities, and NaNs, multiplied across 68 lanes. I built a <strong>parameterized Verilog testbench</strong> plus a <strong>Python FP16 vector generator</strong> to produce stimulus and expected results.</p>
+
+      <figure class="diagram">
+        <img src="../images/diagrams/nma-testbench.png" alt="A Python generator writes input vectors and golden outputs; a parameterized Verilog testbench drives the MAC array and compares results for pass or fail." loading="lazy">
+        <figcaption>Python generates the stimulus and the expected answers; the Verilog testbench drives the hardware and checks it.</figcaption>
+      </figure>
+
+      <p>Parameterizing the testbench by lane count meant I could debug on a small array, where waveforms are readable, and then run the same tests on the full 68-lane configuration without rewriting anything. Generating vectors in Python made it easy to mix random values with targeted edge cases and compute exact expected FP16 results in software.</p>
+
+      <h2>What I took away</h2>
+      <ul>
+        <li><strong>Balance beats peak.</strong> The design works because bandwidth, NoC width, and MAC width all match, not because any one of them is huge.</li>
+        <li><strong>Reuse is the lever for memory-bound work.</strong> Broadcast turns one DRAM read into 64 uses.</li>
+        <li><strong>Build the testbench to scale with the design.</strong> Parameterizing it from the start paid off every time the design changed.</li>
+      </ul>
+      <p>RAG came up again later, from the software side, in my <a href="rag-pipeline.html">RAG pipeline optimization work</a>.</p>
+
+      <div class="next-post">
+        <a href="cuda-gemm.html">&larr; CUDA &amp; Tensor Core GEMM</a>
+        <a href="minitpu.html">Next: MiniTPU &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+</body>
+</html>

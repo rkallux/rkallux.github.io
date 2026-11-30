@@ -1,13 +1,21 @@
-// Highlight the current page in the navbar
+// Highlight the current page in the navbar (blog posts highlight "Projects")
 (function () {
-  var page = location.pathname.split("/").pop() || "index.html";
+  var path = location.pathname;
+  var page = path.split("/").pop() || "index.html";
+  var inPosts = path.indexOf("/posts/") !== -1;
   document.querySelectorAll(".nav a").forEach(function (a) {
-    if (a.getAttribute("href") === page) a.classList.add("active");
+    var href = a.getAttribute("href").split("/").pop();
+    if ((!inPosts && href === page) || (inPosts && href === "projects.html")) a.classList.add("active");
   });
 
-  // If a photo file isn't uploaded yet, hide that photo spot completely
+  // If a photo file isn't uploaded yet, hide that photo (and its caption) completely
   document.querySelectorAll(".photo img").forEach(function (img) {
-    function hide() { var box = img.closest(".photo"); if (box) box.remove(); }
+    function hide() {
+      var box = img.closest(".photo");
+      if (!box) return;
+      var fig = box.tagName === "FIGURE" ? box : box.closest("figure");
+      (fig || box).remove();
+    }
     img.addEventListener("error", hide);
     if (img.complete && img.naturalWidth === 0) hide();
   });
@@ -63,3 +71,10 @@
     });
   });
 })();
+
+// Click a diagram to open it full size
+document.querySelectorAll("figure.diagram img").forEach(function (img) {
+  img.style.cursor = "zoom-in";
+  img.title = "Open full size";
+  img.addEventListener("click", function () { window.open(img.src, "_blank", "noopener"); });
+});

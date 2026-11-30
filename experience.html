@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Experience | Rohan Kalluraya</title>
+  <meta name="description" content="Rohan Kalluraya's experience: design verification at Marvell, accelerator research at Cornell, and the C2S2 student chip.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="index.html">Home</a></li>
+          <li><a href="experience.html">Experience</a></li>
+          <li><a href="projects.html">Projects</a></li>
+          <li><a href="off-the-clock.html">Off the Clock</a></li>
+          <li><a href="resume.html">Resume</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <h1>Experience</h1>
+      <p class="lead">Where I've worked, what I was responsible for, and what changed because of it.</p>
+    </section>
+
+    <!-- ===== Marvell: the headline role ===== -->
+    <section id="marvell">
+      <article class="role featured">
+        <div class="role-head">
+          <h2>Marvell Technology</h2>
+          <span class="meta">May 2026 &ndash; August 2026 · Westborough, MA</span>
+        </div>
+        <p class="title">Design Verification Intern</p>
+        <p>I spent the summer on a design verification team, working on the infrastructure engineers use every day to find bugs and to show that a block is fully covered. Most of my work was making slow, multi-step parts of that workflow fast and repeatable, and writing it down so the rest of the team could use it.</p>
+
+        <div class="wins">
+          <div class="win">
+            <h4>Root-caused a tool failure with Synopsys</h4>
+            <p>When an EDA tool failed on the compression-decompression block, I worked directly with a Synopsys field application engineer (FAE) to narrow down the failure and find the root cause.</p>
+          </div>
+          <div class="win">
+            <h4>Automated ML-based coverage</h4>
+            <p>Synopsys VSO.ai uses machine learning to steer stimulus toward holes in coverage. Running it took 5 manual commands; I turned that into a single invocation.</p>
+          </div>
+          <div class="win">
+            <h4>One-call bug reproduction</h4>
+            <p>I integrated ISR record/replay into the test framework, so reproducing a failing run went from 4 steps to one call.</p>
+          </div>
+          <div class="win">
+            <h4>Docs the team could adopt</h4>
+            <p>I wrote internal documentation and an enablement guide so other engineers could add VSO.ai to their own verification workflow.</p>
+          </div>
+        </div>
+
+        <figure class="diagram">
+        <img src="images/diagrams/marvell-workflow.png" alt="Before and after: running VSO.ai coverage went from five manual commands to one invocation, and bug reproduction went from four steps to one call." loading="lazy">
+          <figcaption>Two of the workflows I collapsed into a single command.</figcaption>
+        </figure>
+      </article>
+    </section>
+
+    <!-- ===== Ambient Scientific ===== -->
+    <section id="ambient">
+      <article class="role featured">
+        <div class="role-head">
+          <h2>Ambient Scientific</h2>
+          <span class="meta">June 2025 &ndash; September 2025 · Remote</span>
+        </div>
+        <p class="title">RTL Design Intern</p>
+        <p>I designed a low-power <strong>I3C master controller</strong> in RTL. I3C is the newer MIPI successor to I&sup2;C, the two-wire bus that connects sensors to a chip. It runs faster, gives devices their addresses dynamically, and lets devices interrupt the controller over the same two wires. The hard part is supporting all of that while still talking to the older I&sup2;C devices on the same bus.</p>
+
+        <div class="wins">
+          <div class="win">
+            <h4>2&times; sensor data throughput</h4>
+            <p>I architected the controller with an AHB-Lite interface and dual 8&times;16 FIFOs (one transmit, one receive). It doubled sensor data throughput compared with the previous I&sup2;C-only implementation.</p>
+          </div>
+          <div class="win">
+            <h4>One bus, old and new devices</h4>
+            <p>I implemented a hybrid SDA driver and a push-pull SCL driver with dynamic fallback, so the same controller can drive fast I3C transfers and still talk to legacy I&sup2;C devices.</p>
+          </div>
+          <div class="win">
+            <h4>Protocol state machines</h4>
+            <p>I wrote FSMs for ENTDAA (dynamic address assignment), Hot Join (devices joining a live bus), and IBI (in-band interrupts with payloads), with interrupt-driven communication under 50 cycles of latency.</p>
+          </div>
+          <div class="win">
+            <h4>Software-visible control</h4>
+            <p>I integrated a CCC (common command code) decoder and AHB-mapped registers, so software can assign dynamic addresses and issue commands through ordinary register reads and writes.</p>
+          </div>
+        </div>
+
+        <figure class="diagram">
+          <img src="images/diagrams/ambient-i3c.png" alt="I3C master controller block diagram: an AHB-Lite slave interface and AHB-mapped registers feed a CCC decoder and protocol FSMs for ENTDAA, Hot Join and IBI; TX and RX FIFOs connect to a bus engine with I3C to I2C fallback, which drives a hybrid SDA driver and a push-pull SCL driver onto a shared bus with I3C sensors and legacy I2C devices." loading="lazy">
+          <figcaption>Block diagram of the I3C master controller I designed.</figcaption>
+        </figure>
+      </article>
+    </section>
+
+    <!-- ===== Research ===== -->
+    <section id="research">
+      <article class="role">
+        <div class="role-head">
+          <h2>Zhiru Zhang Research Group</h2>
+          <span class="meta">January 2025 &ndash; August 2025 · Cornell</span>
+        </div>
+        <p class="title">ASIC Research Intern</p>
+        <p>I architected a 64-engine Near Memory Accelerator for retrieval-augmented generation (RAG). Each engine has a 2 KB scratchpad, a 68-lane FP16 multiply-accumulate unit at 1 GHz (68 GFLOPS), and a Top-K unit. A broadcast network-on-chip streams 136 bytes per cycle from LPDDR5X, enough to saturate its 136 GB/s. I also built the parameterized Verilog testbench for the MAC array, with a Python FP16 vector generator.</p>
+        <p><a href="posts/near-memory-accelerator.html">Read the full write-up, with diagrams &rarr;</a></p>
+      </article>
+    </section>
+
+    <!-- ===== Smaller roles ===== -->
+    <section>
+      <div>
+        <article class="role">
+          <div class="role-head"><h3>Teaching Assistant, ECE 2300</h3></div>
+          <p class="title">Digital Logic and Computer Organization · Prof. Christopher Batten</p>
+          <p>I TA'd ECE 2300 and helped redesign the course labs.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===== C2S2 (student team) ===== -->
+    <section id="c2s2">
+      <article class="role">
+        <div class="role-head">
+          <h2>Cornell Custom Silicon Systems (C2S2)</h2>
+          <span class="meta">September 2025 &ndash; Present · Cornell</span>
+        </div>
+        <p class="title">Verification Subteam Lead</p>
+        <p>C2S2 is Cornell's student chip design team. Our SoC was fabricated at TSMC, and once it came back we tested it on the real silicon (<a href="#demo">watch the demo</a>). On the team I:</p>
+        <ul>
+          <li>Verified an SRAM Minion subsystem and a synchronous FIFO with Cocotb and UVM testbenches in SystemVerilog.</li>
+          <li>Integrated FP16 adder functionality into an existing processor and verified the full-system integration.</li>
+          <li>Wrote tape-in testbenches and coverage classes for the full SoC: a processor with SRAM, TinyMem, and a systolic array accelerator.</li>
+        </ul>
+      </article>
+
+      <h3 style="margin-top:32px">Our SoC, block by block</h3>
+      <p class="muted">Select a block to see what it does.</p>
+      <div class="soc">
+        <div>
+          <svg id="soc-svg" viewBox="0 0 640 470" role="group" aria-labelledby="soc-title soc-desc">
+            <title id="soc-title">Block diagram of the C2S2 system-on-chip</title>
+            <desc id="soc-desc">A RISC-V core and a 4x4 systolic array sit at the top. Both connect down to a memory crossbar, which connects to on-chip SRAM. An SPI interface also connects to the crossbar and links the chip to a host computer off-chip.</desc>
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10 z" fill="#999999"/>
+              </marker>
+            </defs>
+            <rect x="15" y="15" width="610" height="380" rx="14" fill="none" stroke="#999999" stroke-width="2" stroke-dasharray="7 6"/>
+            <text x="30" y="38" font-size="13" font-weight="700" fill="#999999" font-family="Inter, sans-serif">C2S2 SoC (fabricated at TSMC)</text>
+            <g stroke="#999999" stroke-width="2.5" fill="none">
+              <line x1="150" y1="165" x2="150" y2="203" marker-start="url(#arr)" marker-end="url(#arr)"/>
+              <line x1="490" y1="165" x2="490" y2="203" marker-start="url(#arr)" marker-end="url(#arr)"/>
+              <line x1="170" y1="257" x2="170" y2="293" marker-start="url(#arr)" marker-end="url(#arr)"/>
+              <line x1="470" y1="257" x2="470" y2="293" marker-start="url(#arr)" marker-end="url(#arr)"/>
+              <line x1="470" y1="377" x2="470" y2="428" marker-start="url(#arr)" marker-end="url(#arr)"/>
+            </g>
+            <g font-family="Inter, sans-serif" text-anchor="middle">
+              <g class="blk" data-id="core" tabindex="0" role="button" aria-label="RISC-V core">
+                <rect class="body" x="45" y="55" width="210" height="110" rx="10" fill="#111111" stroke="#111111"/>
+                <text x="150" y="105" font-size="19" font-weight="700" fill="#fff">RISC-V core</text>
+                <text x="150" y="130" font-size="13" fill="#d4d4d4">runs the program</text>
+              </g>
+              <g class="blk" data-id="array" tabindex="0" role="button" aria-label="4 by 4 systolic array">
+                <rect class="body" x="385" y="55" width="210" height="110" rx="10" fill="#111111" stroke="#111111"/>
+                <g fill="#d87f22">
+                  <rect class="pe" x="405" y="72" width="14" height="14" rx="2"/><rect class="pe" x="423" y="72" width="14" height="14" rx="2"/><rect class="pe" x="441" y="72" width="14" height="14" rx="2"/><rect class="pe" x="459" y="72" width="14" height="14" rx="2"/>
+                  <rect class="pe" x="405" y="90" width="14" height="14" rx="2"/><rect class="pe" x="423" y="90" width="14" height="14" rx="2"/><rect class="pe" x="441" y="90" width="14" height="14" rx="2"/><rect class="pe" x="459" y="90" width="14" height="14" rx="2"/>
+                  <rect class="pe" x="405" y="108" width="14" height="14" rx="2"/><rect class="pe" x="423" y="108" width="14" height="14" rx="2"/><rect class="pe" x="441" y="108" width="14" height="14" rx="2"/><rect class="pe" x="459" y="108" width="14" height="14" rx="2"/>
+                  <rect class="pe" x="405" y="126" width="14" height="14" rx="2"/><rect class="pe" x="423" y="126" width="14" height="14" rx="2"/><rect class="pe" x="441" y="126" width="14" height="14" rx="2"/><rect class="pe" x="459" y="126" width="14" height="14" rx="2"/>
+                </g>
+                <text x="535" y="103" font-size="17" font-weight="700" fill="#fff">4x4</text>
+                <text x="535" y="123" font-size="13" fill="#d4d4d4">systolic</text>
+                <text x="535" y="140" font-size="13" fill="#d4d4d4">array</text>
+              </g>
+              <g class="blk" data-id="xbar" tabindex="0" role="button" aria-label="Memory crossbar">
+                <rect class="body" x="45" y="205" width="550" height="50" rx="10" fill="#333333" stroke="#333333"/>
+                <text x="320" y="236" font-size="17" font-weight="700" fill="#fff">Memory crossbar</text>
+              </g>
+              <g class="blk" data-id="sram" tabindex="0" role="button" aria-label="SRAM">
+                <rect class="body" x="45" y="295" width="250" height="80" rx="10" fill="#555555" stroke="#555555"/>
+                <text x="170" y="332" font-size="19" font-weight="700" fill="#fff">SRAM</text>
+                <text x="170" y="354" font-size="13" fill="#eeeeee">on-chip memory</text>
+              </g>
+              <g class="blk" data-id="spi" tabindex="0" role="button" aria-label="SPI interface">
+                <rect class="body" x="345" y="295" width="250" height="80" rx="10" fill="#555555" stroke="#555555"/>
+                <text x="470" y="332" font-size="19" font-weight="700" fill="#fff">SPI</text>
+                <text x="470" y="354" font-size="13" fill="#eeeeee">link to the outside</text>
+              </g>
+              <rect x="395" y="430" width="150" height="34" rx="8" fill="#eeeeee" stroke="#999999"/>
+              <text x="470" y="452" font-size="13" font-weight="600" fill="#111111">Host PC / test board</text>
+            </g>
+          </svg>
+          <p class="hint">Each block can also be selected with the Tab and Enter keys.</p>
+        </div>
+        <div class="panel" id="soc-panel" aria-live="polite">
+          <h3>Block details</h3>
+          <p>Selecting a block on the diagram shows what it does.</p>
+        </div>
+      </div>
+      <details class="alt">
+        <summary>Text description of this diagram</summary>
+        <p>The chip has five main parts. At the top are a RISC-V core, which runs the program, and a 4x4 systolic array, a grid of 16 math units that does matrix multiplication for machine learning. Both connect down to a memory crossbar, a switch that lets them share memory. The crossbar connects to SRAM, the fast on-chip memory. An SPI interface also connects to the crossbar and links the chip to a host computer outside the chip, which is how we load programs and read results when testing the real silicon.</p>
+      </details>
+
+      <div id="demo" class="split" style="margin-top:36px">
+        <div>
+          <h3>Post-silicon validation demo</h3>
+          <p class="muted">The chip back from TSMC, running on its test board. The host talks to it over SPI to load programs and read results back, and the display shows the SPI traffic live.</p>
+          <p><a href="Rohan_Website_Video_1.mp4" target="_blank" rel="noopener">Open the video in a new tab &rarr;</a></p>
+        </div>
+        <div class="video portrait">
+          <video controls playsinline preload="metadata" poster="images/demo-poster.jpg">
+            <source src="Rohan_Website_Video_1.mp4" type="video/mp4">
+            This video can't play in this browser. <a href="Rohan_Website_Video_1.mp4">Download it instead.</a>
+          </video>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:24px">
+        <!-- Team and lab photos = "offer" images. These hide themselves until the files exist. -->
+        <figure style="margin:0">
+          <div class="photo wide"><img src="images/c2s2-team.jpg" alt="The Cornell Custom Silicon Systems team sitting together in a lab space"></div>
+          <figcaption>The C2S2 team.</figcaption>
+        </figure>
+        <figure style="margin:0">
+          <div class="photo wide"><img src="images/lab.jpg" alt="Rohan at the lab bench testing the chip on its board"></div>
+          <figcaption>Testing the chip on the board in the lab.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>

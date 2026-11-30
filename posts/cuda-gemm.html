@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CUDA and Tensor Core GEMM | Rohan Kalluraya</title>
+  <meta name="description" content="Building matrix-multiply kernels from a naive CUDA kernel to shared-memory tiling to FP16 Tensor Cores with WMMA, then porting them to ROCm/HIP.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="../experience.html">Experience</a></li>
+          <li><a href="../projects.html">Projects</a></li>
+          <li><a href="../off-the-clock.html">Off the Clock</a></li>
+          <li><a href="../resume.html">Resume</a></li>
+          <li><a href="../contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="post">
+      <a class="back" href="../projects.html">&larr; All projects</a>
+      <p class="kicker">GPU programming · Kernels</p>
+      <h1>CUDA &amp; Tensor Core GEMM, step by step</h1>
+      <p class="dek">Matrix multiplication is the operation deep learning runs on. I wrote it four times, each version fixing what limited the one before.</p>
+      <div class="byline">
+        <span><b>When</b> Aug &ndash; Dec 2025</span>
+        <span><b>Stack</b> CUDA, C++, PyTorch, Tensor Cores (WMMA), ROCm/HIP</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>4</b><span>kernel stages, naive to Tensor Core</span></div>
+        <div class="stat"><b>8</b><span>kernels benchmarked (mine + PyTorch)</span></div>
+        <div class="stat"><b>2</b><span>GPU vendors (CUDA and HIP)</span></div>
+      </div>
+
+      <div class="tldr"><p><b>TL;DR:</b> I built custom GEMM kernels that progress from a naive one-thread-per-output kernel, to shared-memory tiling, to FP16 and mixed-precision Tensor Core kernels using WMMA. I benchmarked 8 kernels (my own plus PyTorch's) across matrix sizes for both runtime scaling and numerical error. Then I ported the kernels to AMD's ROCm/HIP with hipify and validated them against the CUDA versions.</p></div>
+
+      <h2>Why GEMM</h2>
+      <p>GEMM (general matrix multiply) computes <code>C = A &times; B</code>. Every linear layer, every attention projection, and every MLP in a transformer comes down to GEMMs, which makes it the most important kernel to understand on a GPU. The math is easy. The hard part is moving data: each output element needs a whole row of A and a whole column of B, and memory is much slower than the arithmetic units.</p>
+
+      <figure class="diagram">
+        <img src="../images/diagrams/gemm-ladder.png" alt="The four kernel stages: naive, tiled with shared memory, FP16 Tensor Core with WMMA, and mixed precision with FP32 accumulation." loading="lazy">
+        <figcaption>Each stage removes the bottleneck of the one before it.</figcaption>
+      </figure>
+
+      <h2>Stage 1: Naive</h2>
+      <p>The simplest version assigns one thread to each element of C. That thread walks across a row of A and down a column of B, multiplying and adding.</p>
+<pre><code>__global__ void gemm_naive(const float* A, const float* B, float* C,
+                           int M, int N, int K) {
+  int row = blockIdx.y * blockDim.y + threadIdx.y;
+  int col = blockIdx.x * blockDim.x + threadIdx.x;
+  if (row &lt; M &amp;&amp; col &lt; N) {
+    float acc = 0.f;
+    for (int k = 0; k &lt; K; ++k)
+      acc += A[row * K + k] * B[k * N + col];
+    C[row * N + col] = acc;
+  }
+}</code></pre>
+      <p>It's correct, but slow. Neighboring threads read the same values of A and B again and again, and every read goes out to global memory. The kernel does about one multiply-add for every two values it loads, so it's limited by memory, not compute.</p>
+
+      <h2>Stage 2: Shared-memory tiling</h2>
+      <p>The fix is reuse. A thread block cooperatively loads a <em>tile</em> of A and a tile of B into <strong>shared memory</strong>, the small, fast on-chip scratchpad each block gets. Every thread then reads from that tile many times before the block moves on to the next one.</p>
+
+      <figure class="diagram">
+        <svg class="dg" viewBox="0 0 720 270" role="img" aria-labelledby="tile-t tile-d">
+          <title id="tile-t">Shared-memory tiling</title>
+          <desc id="tile-d">To compute one tile of C, the block loops along K, loading a tile from A's row band and a tile from B's column band into shared memory each iteration.</desc>
+          <!-- A -->
+          <text x="110" y="24" class="t-md t-b" text-anchor="middle">A (M &times; K)</text>
+          <rect class="box" x="30" y="36" width="160" height="160"/>
+          <rect class="box-soft" x="30" y="96" width="160" height="40"/>
+          <rect class="box-acc" x="70" y="96" width="40" height="40"/>
+          <text x="110" y="218" class="t-sm" text-anchor="middle">row band, step along K &rarr;</text>
+          <!-- B -->
+          <text x="330" y="24" class="t-md t-b" text-anchor="middle">B (K &times; N)</text>
+          <rect class="box" x="250" y="36" width="160" height="160"/>
+          <rect class="box-soft" x="330" y="36" width="40" height="160"/>
+          <rect class="box-acc" x="330" y="76" width="40" height="40"/>
+          <text x="330" y="218" class="t-sm" text-anchor="middle">column band, step down K &darr;</text>
+          <!-- C -->
+          <text x="560" y="24" class="t-md t-b" text-anchor="middle">C (M &times; N)</text>
+          <rect class="box" x="480" y="36" width="160" height="160"/>
+          <rect class="box-dark" x="560" y="96" width="40" height="40"/>
+          <text x="580" y="121" class="t-sm t-inv" text-anchor="middle">tile</text>
+          <text x="560" y="218" class="t-sm" text-anchor="middle">one thread block's output</text>
+          <text x="220" y="122" class="t-md t-b" text-anchor="middle">&times;</text>
+          <text x="445" y="122" class="t-md t-b" text-anchor="middle">=</text>
+          <text x="20" y="254" class="t-sm">Orange: the tiles currently in shared memory. Each value loaded is reused by a whole row or column of threads.</text>
+        </svg>
+        <figcaption>One thread block computes one tile of C by stepping through matching tiles of A and B.</figcaption>
+      </figure>
+
+<pre><code>// Inside the K loop of the tiled kernel (sketch)
+__shared__ float As[TILE][TILE], Bs[TILE][TILE];
+As[ty][tx] = A[row * K + (t * TILE + tx)];
+Bs[ty][tx] = B[(t * TILE + ty) * N + col];
+__syncthreads();                 // tile fully loaded
+for (int k = 0; k &lt; TILE; ++k)
+  acc += As[ty][k] * Bs[k][tx];  // all reads hit shared memory
+__syncthreads();                 // done with this tile</code></pre>
+      <p>With a tile of width <code>T</code>, each global load is reused <code>T</code> times, which raises arithmetic intensity by roughly that factor. The kernel moves from memory-bound toward compute-bound, where the next limit is the ordinary CUDA cores doing one multiply-add at a time.</p>
+
+      <h2>Stage 3: Tensor Cores with WMMA</h2>
+      <p>Tensor Cores are dedicated matrix units. One instruction computes a small matrix multiply-accumulate across a whole warp. CUDA exposes them through the <strong>WMMA</strong> (warp matrix multiply-accumulate) API, which works on 16&times;16&times;16 FP16 fragments.</p>
+<pre><code>#include &lt;mma.h&gt;
+using namespace nvcuda;
+
+wmma::fragment&lt;wmma::matrix_a, 16, 16, 16, half, wmma::row_major&gt; a;
+wmma::fragment&lt;wmma::matrix_b, 16, 16, 16, half, wmma::col_major&gt; b;
+// accumulator type: half for pure FP16, float for mixed precision
+wmma::fragment&lt;wmma::accumulator, 16, 16, 16, float&gt; c;
+
+wmma::fill_fragment(c, 0.0f);
+for (int k = 0; k &lt; K; k += 16) {
+  wmma::load_matrix_sync(a, A_tile + k, lda);
+  wmma::load_matrix_sync(b, B_tile + k, ldb);
+  wmma::mma_sync(c, a, b, c);    // 16x16x16 on Tensor Cores
+}
+wmma::store_matrix_sync(C_tile, c, ldc, wmma::mem_row_major);</code></pre>
+      <p>Instead of thinking in single elements, each warp now owns a 16&times;16 output tile. The math gets much faster, which puts the pressure back on feeding data to the Tensor Cores quickly enough.</p>
+
+      <h2>Stage 4: Mixed precision, and why the error matters</h2>
+      <p>FP16 has only about 3 decimal digits of precision. If you also <em>accumulate</em> in FP16, rounding error builds up over the K dimension, so large matrices drift further from the true answer. Mixed precision keeps the inputs in FP16, so you still get Tensor Core speed and half the memory traffic, but accumulates in FP32. That's why the accumulator fragment above is <code>float</code>.</p>
+      <p>That's why I measured <strong>numerical error</strong> alongside runtime. A fast kernel that silently loses accuracy as matrices grow isn't actually a win.</p>
+
+      <h2>Benchmarking</h2>
+      <p>I benchmarked 8 GEMM kernels, my own versions plus PyTorch's, across a range of matrix sizes. For each one I measured:</p>
+      <ul>
+        <li><strong>Runtime scaling</strong>: how runtime grows with matrix size, which shows when a kernel stops being limited by launch overhead and memory and starts being limited by compute.</li>
+        <li><strong>Numerical error</strong>: the difference from a high-precision reference, which separates pure-FP16 from mixed-precision accumulation.</li>
+      </ul>
+      <p>PyTorch's GEMM calls into vendor-tuned libraries, so it's the bar to measure against. The point of the exercise was to understand <em>why</em> each optimization closes part of that gap.</p>
+
+      <h2>Porting to AMD with HIP</h2>
+      <p>Finally, I ported the kernels to <strong>ROCm/HIP</strong> using <code>hipify</code>, which translates CUDA API calls into their HIP equivalents. The translation handles most of the code, but "it compiles" isn't the same as "it's right." I validated every ported kernel's <strong>correctness and performance against the CUDA versions</strong>. The matrix-core path needs the most care, because Tensor Core intrinsics and AMD's matrix instructions don't map one-to-one.</p>
+
+      <div class="next-post">
+        <a href="llm-training-perlmutter.html">&larr; LLM training on Perlmutter</a>
+        <a href="near-memory-accelerator.html">Next: Near-memory accelerator &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+</body>
+</html>

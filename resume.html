@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Resume | Rohan Kalluraya</title>
+  <meta name="description" content="Rohan Kalluraya's resume.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -15,8 +16,8 @@
       <nav aria-label="Main">
         <ul class="nav">
           <li><a href="index.html">Home</a></li>
-          <li><a href="silicon.html">Silicon</a></li>
-          <li><a href="code.html">Code</a></li>
+          <li><a href="experience.html">Experience</a></li>
+          <li><a href="projects.html">Projects</a></li>
           <li><a href="off-the-clock.html">Off the Clock</a></li>
           <li><a href="resume.html">Resume</a></li>
           <li><a href="contact.html">Contact</a></li>
@@ -27,10 +28,15 @@
 
   <main class="wrap">
     <section>
-      <p class="kicker">Resume</p>
       <h1>Resume</h1>
-      <p class="lead">The one-page version, also available as a <a href="resume.pdf" download>PDF</a>.</p>
-      <iframe class="resume-frame" src="resume.pdf" title="Rohan Kalluraya resume"></iframe>
+      <p class="lead">The one-page version. Projects on it have <a href="projects.html">full write-ups here</a>.</p>
+      <div class="btns" style="margin-bottom:22px">
+        <a class="btn primary" href="resume.pdf" download>Download PDF</a>
+        <a class="btn" href="resume.pdf" target="_blank" rel="noopener">Open in new tab</a>
+      </div>
+      <object class="resume-frame" data="resume.pdf#view=FitH" type="application/pdf" aria-label="Rohan Kalluraya resume (PDF)">
+        <p class="note">Your browser can't show the PDF here. <a href="resume.pdf">Open the resume PDF</a> instead.</p>
+      </object>
     </section>
   </main>
 

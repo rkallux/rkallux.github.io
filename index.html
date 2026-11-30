@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rohan Kalluraya</title>
-  <meta name="description" content="Rohan Kalluraya, Cornell ECE. Design verification on a chip taped out at TSMC.">
+  <meta name="description" content="Rohan Kalluraya, Cornell ECE. Verification, AI systems performance, and accelerator hardware.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
@@ -16,8 +16,8 @@
       <nav aria-label="Main">
         <ul class="nav">
           <li><a href="index.html">Home</a></li>
-          <li><a href="silicon.html">Silicon</a></li>
-          <li><a href="code.html">Code</a></li>
+          <li><a href="experience.html">Experience</a></li>
+          <li><a href="projects.html">Projects</a></li>
           <li><a href="off-the-clock.html">Off the Clock</a></li>
           <li><a href="resume.html">Resume</a></li>
           <li><a href="contact.html">Contact</a></li>
@@ -27,125 +27,94 @@
   </header>
 
   <main class="wrap">
-    <!-- Hero -->
+    <!-- Hero: who I am first, the work comes later -->
     <section class="hero">
       <div>
-        <p class="kicker">Cornell ECE</p>
         <h1>Hi, I'm Rohan.</h1>
-        <p class="tagline">Aspiring Engineer and Semiconductor Analyst</p>
-        <p class="lead">I'm an ECE student at Cornell and I lead the verification subteam on Cornell Custom Silicon Systems (C2S2). Our chip was fabricated at TSMC, and once it came back I got to help test it on the real silicon. Right now I'm focused on design verification, and later I want to move into customer-facing roles like FAE or solutions architect.</p>
+        <p class="tagline">Electrical &amp; Computer Engineering at Cornell</p>
+        <p class="lead">I like following a question all the way down. Why is this model slow? Where is the time actually going? What part of the hardware is setting the limit?</p>
+        <p class="lead">That question has pulled me from writing RTL to verifying chips to tuning GPU kernels and training runs on a supercomputer. When I'm not doing that, I'm usually on a trail, at a football match, or looking for a good meal.</p>
         <div class="btns">
-          <a class="btn primary" href="silicon.html#demo">Chip demo</a>
-          <a class="btn" href="code.html">Projects</a>
+          <a class="btn primary" href="#path">How I got here</a>
+          <a class="btn" href="resume.html">Resume</a>
         </div>
       </div>
       <!-- Headshot = "demand" image: frontal, eye level -->
-      <figure class="photo headshot" data-label="Add images/headshot.jpg">
-        <img src="images/headshot.jpg" alt="Headshot of Rohan Kalluraya smiling, in a dark blazer">
+      <figure class="photo headshot">
+        <img src="images/headshot.jpg" alt="Headshot of Rohan Kalluraya smiling, in a dark blazer and white shirt">
       </figure>
     </section>
 
-    <!-- Interactive SoC infographic -->
-    <section id="soc">
-      <p class="kicker">Inside our chip</p>
-      <h2>Our SoC, block by block</h2>
-      <p class="muted">This is the system-on-chip (SoC) our C2S2 team taped out at TSMC. My part was verifying it at the full-chip level, so checking that these blocks behave correctly once they're all connected.</p>
-
-      <div class="soc">
-        <div>
-          <svg id="soc-svg" viewBox="0 0 640 470" role="group" aria-labelledby="soc-title soc-desc">
-            <title id="soc-title">Block diagram of the C2S2 system-on-chip</title>
-            <desc id="soc-desc">A RISC-V core and a 4x4 systolic array sit at the top. Both connect down to a memory crossbar, which connects to on-chip SRAM. An SPI interface also connects to the crossbar and links the chip to a host computer off-chip.</desc>
-
-            <defs>
-              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M0 0 L10 5 L0 10 z" fill="#626b7a"/>
-              </marker>
-            </defs>
-
-            <!-- Chip boundary -->
-            <rect x="15" y="15" width="610" height="380" rx="14" fill="none" stroke="#626b7a" stroke-width="2" stroke-dasharray="7 6"/>
-            <text x="30" y="38" font-size="13" font-weight="700" fill="#626b7a" font-family="Inter, sans-serif">C2S2 SoC (fabricated at TSMC)</text>
-
-            <!-- Wires -->
-            <g stroke="#626b7a" stroke-width="2.5" fill="none">
-              <line x1="150" y1="165" x2="150" y2="203" marker-start="url(#arr)" marker-end="url(#arr)"/>
-              <line x1="490" y1="165" x2="490" y2="203" marker-start="url(#arr)" marker-end="url(#arr)"/>
-              <line x1="170" y1="257" x2="170" y2="293" marker-start="url(#arr)" marker-end="url(#arr)"/>
-              <line x1="470" y1="257" x2="470" y2="293" marker-start="url(#arr)" marker-end="url(#arr)"/>
-              <line x1="470" y1="377" x2="470" y2="428" marker-start="url(#arr)" marker-end="url(#arr)"/>
-            </g>
-
-            <g font-family="Inter, sans-serif" text-anchor="middle">
-              <!-- RISC-V core -->
-              <g class="blk" data-id="core" tabindex="0" role="button" aria-label="RISC-V core">
-                <rect class="body" x="45" y="55" width="210" height="110" rx="10" fill="#2e5260" stroke="#2e5260"/>
-                <text x="150" y="105" font-size="19" font-weight="700" fill="#fff">RISC-V core</text>
-                <text x="150" y="130" font-size="13" fill="#dfe8ec">runs the program</text>
-              </g>
-
-              <!-- Systolic array -->
-              <g class="blk" data-id="array" tabindex="0" role="button" aria-label="4 by 4 systolic array">
-                <rect class="body" x="385" y="55" width="210" height="110" rx="10" fill="#2e5260" stroke="#2e5260"/>
-                <g fill="#d87f22">
-                  <rect class="pe" x="405" y="72" width="14" height="14" rx="2"/><rect class="pe" x="423" y="72" width="14" height="14" rx="2"/><rect class="pe" x="441" y="72" width="14" height="14" rx="2"/><rect class="pe" x="459" y="72" width="14" height="14" rx="2"/>
-                  <rect class="pe" x="405" y="90" width="14" height="14" rx="2"/><rect class="pe" x="423" y="90" width="14" height="14" rx="2"/><rect class="pe" x="441" y="90" width="14" height="14" rx="2"/><rect class="pe" x="459" y="90" width="14" height="14" rx="2"/>
-                  <rect class="pe" x="405" y="108" width="14" height="14" rx="2"/><rect class="pe" x="423" y="108" width="14" height="14" rx="2"/><rect class="pe" x="441" y="108" width="14" height="14" rx="2"/><rect class="pe" x="459" y="108" width="14" height="14" rx="2"/>
-                  <rect class="pe" x="405" y="126" width="14" height="14" rx="2"/><rect class="pe" x="423" y="126" width="14" height="14" rx="2"/><rect class="pe" x="441" y="126" width="14" height="14" rx="2"/><rect class="pe" x="459" y="126" width="14" height="14" rx="2"/>
-                </g>
-                <text x="535" y="103" font-size="17" font-weight="700" fill="#fff">4x4</text>
-                <text x="535" y="123" font-size="13" fill="#dfe8ec">systolic</text>
-                <text x="535" y="140" font-size="13" fill="#dfe8ec">array</text>
-              </g>
-
-              <!-- Crossbar -->
-              <g class="blk" data-id="xbar" tabindex="0" role="button" aria-label="Memory crossbar">
-                <rect class="body" x="45" y="205" width="550" height="50" rx="10" fill="#b38b2f" stroke="#b38b2f"/>
-                <text x="320" y="236" font-size="17" font-weight="700" fill="#fff">Memory crossbar</text>
-              </g>
-
-              <!-- SRAM -->
-              <g class="blk" data-id="sram" tabindex="0" role="button" aria-label="SRAM">
-                <rect class="body" x="45" y="295" width="250" height="80" rx="10" fill="#626b7a" stroke="#626b7a"/>
-                <text x="170" y="332" font-size="19" font-weight="700" fill="#fff">SRAM</text>
-                <text x="170" y="354" font-size="13" fill="#e8edf0">on-chip memory</text>
-              </g>
-
-              <!-- SPI -->
-              <g class="blk" data-id="spi" tabindex="0" role="button" aria-label="SPI interface">
-                <rect class="body" x="345" y="295" width="250" height="80" rx="10" fill="#626b7a" stroke="#626b7a"/>
-                <text x="470" y="332" font-size="19" font-weight="700" fill="#fff">SPI</text>
-                <text x="470" y="354" font-size="13" fill="#e8edf0">link to the outside</text>
-              </g>
-
-              <!-- Off-chip host -->
-              <rect x="395" y="430" width="150" height="34" rx="8" fill="#e8edf0" stroke="#626b7a"/>
-              <text x="470" y="452" font-size="13" font-weight="600" fill="#2e5260">Host PC / test board</text>
-            </g>
-          </svg>
-          <p class="hint">Each block can also be selected with the Tab and Enter keys.</p>
-        </div>
-
-        <div class="panel" id="soc-panel" aria-live="polite">
-          <h3>Block details</h3>
-          <p>Selecting a block on the diagram shows what it does.</p>
-        </div>
+    <!-- A little about me, in photos -->
+    <section>
+      <p class="kicker">A little about me</p>
+      <h2>Away from the desk</h2>
+      <div class="mosaic">
+        <figure><img src="images/snow-lake.jpg" alt="Rohan and three friends standing on a frozen, snow-covered lake below steep snowy cliffs" loading="lazy"><figcaption>Snow hike with friends</figcaption></figure>
+        <figure><img src="images/world-cup.jpg" alt="Rohan and a friend in Morocco jerseys at a FIFA World Cup 2026 match in Boston" loading="lazy" style="object-position:center 30%"><figcaption>World Cup 2026, Boston</figcaption></figure>
+        <figure><img src="images/thali.jpg" alt="A large Indian thali with rice, rotis, and many small bowls of curries" loading="lazy"><figcaption>A proper thali</figcaption></figure>
+        <figure><img src="images/family-hike.jpg" alt="Rohan with his family on a granite summit with forested hills behind them" loading="lazy" style="object-position:center 75%"><figcaption>Hiking with family</figcaption></figure>
+        <figure><img src="images/sushi.jpg" alt="Rohan eyeing a plate of sushi rolls" loading="lazy" style="object-position:center 35%"><figcaption>Serious about sushi</figcaption></figure>
       </div>
-
-      <details class="alt">
-        <summary>Text description of this diagram</summary>
-        <p>The chip has five main parts. At the top are a RISC-V core, which runs the program, and a 4x4 systolic array, a grid of 16 math units that does matrix multiplication for machine learning. Both connect down to a memory crossbar, a switch that lets them share memory. The crossbar connects to SRAM, the fast on-chip memory. An SPI interface also connects to the crossbar and links the chip to a host computer outside the chip, which is how we load programs and read results when testing the real silicon.</p>
-      </details>
+      <p style="margin-top:14px"><a href="off-the-clock.html">More from off the clock &rarr;</a></p>
     </section>
 
-    <!-- Career path (slide 5) -->
+    <!-- The path: eases into the work -->
+    <section id="path" class="split">
+      <div>
+        <p class="kicker">How I got here</p>
+        <h2>From one block of logic to a whole datacenter</h2>
+        <p class="lead">I started at the smallest scale, a single multiply-accumulate unit in Verilog, and each step since has zoomed out a bit: a full chip, a production verification flow, a server, then a cluster of 32 GPUs.</p>
+        <p class="muted">The thread through all of it is performance and correctness: making sure hardware does the right thing, then figuring out why it isn't as fast as it should be.</p>
+      </div>
+      <ol class="path">
+        <li>
+          <span class="when">Spring 2025</span>
+          <h3>Accelerator research</h3>
+          <p>Designed a near-memory accelerator for RAG in Prof. Zhiru Zhang's group. <a href="posts/near-memory-accelerator.html">Read more</a></p>
+        </li>
+        <li>
+          <span class="when">Summer 2025</span>
+          <h3>Ambient Scientific</h3>
+          <p>RTL design intern. Built a low-power I3C controller that doubled sensor data throughput. <a href="experience.html#ambient">Read more</a></p>
+        </li>
+        <li>
+          <span class="when">Fall 2025</span>
+          <h3>Chips and kernels</h3>
+          <p>Started leading verification on Cornell's student chip team, TA'd digital logic, and wrote my first Tensor Core GEMM kernels. <a href="posts/cuda-gemm.html">Read more</a></p>
+        </li>
+        <li>
+          <span class="when">Summer 2026</span>
+          <h3>Marvell Technology</h3>
+          <p>Design verification intern. Automated the team's ML-driven coverage flow and cut bug reproduction down to a single call. <a href="experience.html">Read more</a></p>
+        </li>
+        <li class="now">
+          <span class="when">Now</span>
+          <h3>AI systems at scale</h3>
+          <p>Optimizing a RAG pipeline 8&times; on Arm servers and scaling 7B-parameter LLM training on the Perlmutter supercomputer. <a href="projects.html">Read more</a></p>
+        </li>
+      </ol>
+    </section>
+
     <section>
-      <p class="kicker">Where I'm headed</p>
-      <h2>What I want to do</h2>
-      <div class="path">
-        <div class="step now"><span class="when">NOW</span><h3>Design verification</h3><p>What I'm doing now through C2S2 and my internships.</p></div>
-        <div class="step next"><span class="when">NEXT</span><h3>Customer-facing engineer</h3><p>FAE or solutions architect, working with customers on how they use the chips.</p></div>
-        <div class="step later"><span class="when">LATER</span><h3>Semiconductor industry analyst</h3><p>Looking at the industry as a whole and where it's heading.</p></div>
+      <p class="kicker">Where to next</p>
+      <h2>Take a look around</h2>
+      <div class="grid-3">
+        <a class="card" href="experience.html">
+          <h3>Experience</h3>
+          <p>Internships at Marvell and Ambient Scientific, accelerator research, and the C2S2 chip with its post-silicon demo.</p>
+          <span class="more">Experience &rarr;</span>
+        </a>
+        <a class="card" href="projects.html">
+          <h3>Projects</h3>
+          <p>Write-ups with diagrams on the RAG pipeline, LLM training at scale, GEMM kernels, and more.</p>
+          <span class="more">Projects &rarr;</span>
+        </a>
+        <a class="card" href="contact.html">
+          <h3>Say hi</h3>
+          <p>I'm interested in customer-facing technical roles like FAE and solutions architect, plus design verification.</p>
+          <span class="more">Contact &rarr;</span>
+        </a>
       </div>
     </section>
   </main>

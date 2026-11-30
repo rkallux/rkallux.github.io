@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scaling LLM Training on Perlmutter | Rohan Kalluraya</title>
+  <meta name="description" content="Training a 7B-parameter LLM across 32 NVIDIA A100 GPUs on Perlmutter, comparing DDP, FSDP, tensor, and pipeline parallelism.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../index.html">Rohan Kalluraya</a>
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="../index.html">Home</a></li>
+          <li><a href="../experience.html">Experience</a></li>
+          <li><a href="../projects.html">Projects</a></li>
+          <li><a href="../off-the-clock.html">Off the Clock</a></li>
+          <li><a href="../resume.html">Resume</a></li>
+          <li><a href="../contact.html">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="post">
+      <a class="back" href="../projects.html">&larr; All projects</a>
+      <p class="kicker">AI systems · Distributed training</p>
+      <h1>Scaling LLM training on the Perlmutter supercomputer</h1>
+      <p class="dek">A 7-billion-parameter model doesn't fit on one GPU, so how you split it across 32 of them decides how fast it trains. I measured four ways of splitting it.</p>
+      <div class="byline">
+        <span><b>When</b> Aug &ndash; Dec 2026</span>
+        <span><b>Hardware</b> 32&times; NVIDIA A100, 8 nodes, NERSC Perlmutter</span>
+        <span><b>Tools</b> PyTorch, NCCL, Nsight Systems, Slurm</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>7B</b><span>parameters</span></div>
+        <div class="stat"><b>32</b><span>A100 GPUs</span></div>
+        <div class="stat"><b>8</b><span>nodes &times; 4 GPUs</span></div>
+        <div class="stat"><b>4</b><span>parallelism strategies</span></div>
+      </div>
+
+      <div class="tldr"><p><b>TL;DR:</b> I benchmarked distributed training of a 7B LLM on 32 A100s, comparing DDP, FSDP, tensor parallelism, and pipeline parallelism on step time and model FLOPs utilization (MFU). I profiled the NCCL collectives with Nsight Systems to see where communication over NVLink and Slingshot was slowing things down, and I kept a debug runbook of every failure I hit along the way.</p></div>
+
+      <h2>The machine</h2>
+      <p>Perlmutter is the supercomputer at NERSC. Each GPU node has 4 NVIDIA A100s. Inside a node, the GPUs talk over <strong>NVLink</strong>, which is very fast. Between nodes, traffic goes over the <strong>Slingshot</strong> network, which is much slower per GPU. That gap matters more than anything else in this project. Any strategy that sends a lot of data between nodes will be held back by Slingshot.</p>
+
+      <figure class="diagram">
+        <img src="../images/diagrams/perlmutter-cluster.png" alt="Eight nodes, each with four A100 GPUs connected by NVLink, all linked through the Slingshot network." loading="lazy">
+        <figcaption>8 nodes &times; 4 A100s. Traffic inside a node stays on fast NVLink; anything between nodes has to cross Slingshot.</figcaption>
+      </figure>
+
+      <h2>Why one GPU isn't enough</h2>
+      <p>A common rule of thumb for mixed-precision training with the Adam optimizer is about <strong>16 bytes of state per parameter</strong>. That covers 2 for the FP16/BF16 weights, 2 for the gradients, and 12 for the FP32 master weights plus Adam's two moment estimates. For 7 billion parameters:</p>
+      <table>
+        <thead><tr><th>What</th><th>Bytes / param</th><th>7B model</th></tr></thead>
+        <tbody>
+          <tr><td>Weights (BF16)</td><td>2</td><td>14 GB</td></tr>
+          <tr><td>Gradients (BF16)</td><td>2</td><td>14 GB</td></tr>
+          <tr><td>FP32 master weights + Adam moments</td><td>12</td><td>84 GB</td></tr>
+          <tr><td><b>Total, before activations</b></td><td><b>16</b></td><td><b>~112 GB</b></td></tr>
+        </tbody>
+      </table>
+      <p>That's more than a single A100 holds, before counting activations. So the model state has to be split up, and every way of splitting it costs communication. The question is which split costs the least on this machine.</p>
+
+      <h2>Four ways to split the work</h2>
+      <figure class="diagram">
+        <img src="../images/diagrams/perlmutter-parallelism.png" alt="Four parallelism strategies across four GPUs: DDP gives each GPU the full model, FSDP shards model state, tensor parallel splits each layer's matrices, pipeline parallel gives each GPU a block of layers." loading="lazy">
+        <figcaption>Each strategy trades memory per GPU against how much, and how often, GPUs have to talk.</figcaption>
+      </figure>
+
+      <table>
+        <thead><tr><th>Strategy</th><th>What's communicated</th><th>How often</th></tr></thead>
+        <tbody>
+          <tr><td><b>DDP</b></td><td>Gradients (all-reduce)</td><td>Once per step. Needs the full model state on every GPU.</td></tr>
+          <tr><td><b>FSDP</b></td><td>Parameters (all-gather) and gradients (reduce-scatter)</td><td>Every layer, forward and backward. Can overlap with compute.</td></tr>
+          <tr><td><b>Tensor</b></td><td>Partial activations (all-reduce)</td><td>Several times per layer. Very latency-sensitive.</td></tr>
+          <tr><td><b>Pipeline</b></td><td>Activations and their gradients (point-to-point)</td><td>At stage boundaries only, but stages wait on each other.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>How I measured</h2>
+      <h3>Step time and MFU</h3>
+      <p>Step time is the wall-clock time for one optimizer step. It's useful, but it doesn't tell you how close you are to what the hardware could do. For that I used <strong>model FLOPs utilization (MFU)</strong>:</p>
+      <pre><code>MFU = (6 &times; N_params &times; tokens_per_second) / (N_gpus &times; peak_FLOPs_per_gpu)</code></pre>
+      <p>The 6 comes from the standard estimate of 2 FLOPs per parameter per token for the forward pass and 4 for the backward pass. MFU counts only the math the model actually needs. Recomputation, padding, and time spent waiting on communication all lower it, which makes it an honest single number for comparing strategies.</p>
+      <h3>Profiling communication</h3>
+      <p>I used <strong>Nsight Systems</strong> to capture timelines of each run, showing CUDA kernels and NCCL collectives side by side. The question for each strategy is whether communication is <em>hidden</em> behind compute or <em>exposed</em>, with the GPUs sitting idle waiting for an all-reduce or all-gather to finish. Comparing collectives that stay on intra-node NVLink with those that cross inter-node Slingshot showed where the bottlenecks were.</p>
+
+      <h2>The debug runbook</h2>
+      <p>Multi-node jobs fail in ways single-GPU jobs never do. The two that came up most were:</p>
+      <ul>
+        <li><strong>GPU out-of-memory errors.</strong> The model state, activations, and communication buffers have to fit together, and the margin on a 7B model is thin.</li>
+        <li><strong>Jobs hanging at startup.</strong> The job gets its nodes from Slurm, then sits there and never reaches the first training step.</li>
+      </ul>
+      <p>I debugged these with <code>nvidia-smi</code> (what's actually on each GPU, and how much memory it's using) and the Slurm logs (what each rank printed before it stopped). Every issue went into a runbook in the same format, so the next person, or me a week later, doesn't start from zero:</p>
+      <table>
+        <thead><tr><th>Field</th><th>What goes in it</th></tr></thead>
+        <tbody>
+          <tr><td>Symptom</td><td>What the failure looks like from the outside</td></tr>
+          <tr><td>Evidence</td><td>The <code>nvidia-smi</code> output and Slurm log lines that pinned it down</td></tr>
+          <tr><td>Cause</td><td>What was actually wrong</td></tr>
+          <tr><td>Fix</td><td>The change, and how to check that it worked</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Results</h2>
+      <p class="note">The full step-time and MFU comparison across the four strategies is still being finalized. I'll post the numbers and timelines here when the runs are done.</p>
+
+      <div class="next-post">
+        <a href="rag-pipeline.html">&larr; RAG pipeline on Arm</a>
+        <a href="cuda-gemm.html">Next: CUDA &amp; Tensor Core GEMM &rarr;</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Rohan Kalluraya, Cornell ECE</span>
+      <span><a href="mailto:rak298@cornell.edu">rak298@cornell.edu</a> · <a href="https://www.linkedin.com/in/rohankall" target="_blank" rel="noopener">LinkedIn</a></span>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+</body>
+</html>
